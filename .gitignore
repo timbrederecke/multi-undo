@@ -1,0 +1,15 @@
+# Maven build output
+target/
+# Release packages built locally by scripts/package.sh (GitHub Releases hold the published ones)
+dist/
+# JVM crash logs
+hs_err_pid*.log
+replay_pid*.log
+# IDEs and OS files
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+.DS_Store

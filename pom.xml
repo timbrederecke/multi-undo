@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<parent>
+		<groupId>org.scijava</groupId>
+		<artifactId>pom-scijava</artifactId>
+		<version>45.1.0</version>
+		<relativePath />
+	</parent>
+
+	<groupId>io.github.timbrederecke</groupId>
+	<artifactId>Multi_Undo</artifactId>
+	<version>1.0.0</version>
+
+	<name>Multi Undo</name>
+	<description>Multi-level, per-image undo/redo for Fiji / ImageJ 1, using only public ImageJ 1 APIs.</description>
+	<url>https://github.com/timbrederecke/multi-undo</url>
+	<inceptionYear>2026</inceptionYear>
+	<organization><name>Tim and Jan Brederecke</name></organization>
+	<licenses>
+		<license>
+			<name>MIT</name>
+			<url>https://opensource.org/licenses/MIT</url>
+			<distribution>repo</distribution>
+		</license>
+	</licenses>
+	<developers>
+		<developer><name>Tim Brederecke</name></developer>
+		<developer><name>Jan Brederecke</name></developer>
+	</developers>
+	<scm>
+		<connection>scm:git:https://github.com/timbrederecke/multi-undo</connection>
+		<developerConnection>scm:git:git@github.com:timbrederecke/multi-undo</developerConnection>
+		<tag>HEAD</tag>
+		<url>https://github.com/timbrederecke/multi-undo</url>
+	</scm>
+	<issueManagement>
+		<system>GitHub Issues</system>
+		<url>https://github.com/timbrederecke/multi-undo/issues</url>
+	</issueManagement>
+	<ciManagement>
+		<system>GitHub Actions</system>
+		<url>https://github.com/timbrederecke/multi-undo/actions</url>
+	</ciManagement>
+
+	<properties>
+		<!-- Java package; also the jar's Automatic-Module-Name. -->
+		<package-name>multiundo</package-name>
+		<license.licenseName>mit</license.licenseName>
+		<license.copyrightOwners>Tim and Jan Brederecke</license.copyrightOwners>
+		<!-- Fiji Latest runs Java 21, but Java 8 bytecode keeps the jar usable in older Fijis too. -->
+		<scijava.jvm.version>8</scijava.jvm.version>
+		<!-- Standalone plugin (not released through the SciJava Maven repository):
+		     skip pom-scijava's release-readiness and license-header checks. -->
+		<enforcer.skip>true</enforcer.skip>
+		<license.skip>true</license.skip>
+	</properties>
+
+	<repositories>
+		<repository>
+			<id>scijava.public</id>
+			<url>https://maven.scijava.org/content/groups/public</url>
+		</repository>
+	</repositories>
+
+	<dependencies>
+		<dependency>
+			<groupId>net.imagej</groupId>
+			<artifactId>ij</artifactId>
+			<scope>provided</scope>
+		</dependency>
+	</dependencies>
+
+	<build>
+		<resources>
+			<resource>
+				<directory>src/main/resources</directory>
+			</resource>
+			<!-- The MIT license text travels inside the jar. -->
+			<resource>
+				<directory>${project.basedir}</directory>
+				<includes><include>LICENSE</include></includes>
+				<targetPath>META-INF</targetPath>
+			</resource>
+		</resources>
+	</build>
+</project>
