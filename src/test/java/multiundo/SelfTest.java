@@ -69,7 +69,8 @@ public class SelfTest {
 			SelfTest::testPlotNotClosed, SelfTest::testLockedImage,
 			SelfTest::testPaste,
 			SelfTest::testAnimationRunning, SelfTest::testMakeCompositeFromFile,
-			SelfTest::testDiskSpill, SelfTest::testDiskOff, SelfTest::testBrushStroke, SelfTest::testRoiManagerUndo,
+			SelfTest::testDiskSpill, SelfTest::testDiskOff, SelfTest::testDiskCleanupSafe,
+			SelfTest::testBrushStroke, SelfTest::testRoiManagerUndo,
 			SelfTest::testResultsUndo, SelfTest::testReopenClosed,
 			SelfTest::testMeasuringMacro, SelfTest::testRoiRestoreExact, SelfTest::testDiskReadFailure,
 			SelfTest::testStrokeWithoutRoom, SelfTest::testManualTableStepsSeparate, SelfTest::testCompositeCreateRace,
@@ -1407,6 +1408,41 @@ public class SelfTest {
 		close(a);
 		Thread.sleep(300);
 		check("disk: its files deleted with the image (" + MultiUndo.mb(mu.diskBytes()) + " left)", mu.diskBytes() < d0 + (1L << 20));
+	}
+
+	/** The start-up cleanup never follows a link named like a session folder, and the folder is private. */
+	static void testDiskCleanupSafe() throws Exception {
+		java.nio.file.Path victim = java.nio.file.Files.createTempDirectory("multiundo-victim");
+		java.nio.file.Path keep = java.nio.file.Files.write(victim.resolve("keep.txt"), new byte[] { 1, 2, 3 });
+		java.io.File root = DiskStore.cleanStaleForTest();
+		java.nio.file.Path link = root.toPath().resolve("session-link-test");
+		java.nio.file.Path stale = root.toPath().resolve("session-stale-test");
+		try {
+			java.nio.file.Files.createDirectory(stale);
+			java.nio.file.Files.write(stale.resolve("s1.raw"), new byte[] { 0 });
+			try {
+				java.nio.file.Files.createSymbolicLink(link, victim);
+				java.nio.file.Files.createSymbolicLink(stale.resolve("inner-link"), victim);
+			} catch (java.io.IOException | UnsupportedOperationException e) {
+				info("disk cleanup: symbolic links not available here, link checks skipped");
+			}
+			long old = System.currentTimeMillis() - 3_600_000;
+			victim.toFile().setLastModified(old);
+			stale.toFile().setLastModified(old);
+			DiskStore.cleanStaleForTest();
+			check("disk cleanup: a linked folder is not followed", java.nio.file.Files.exists(keep));
+			check("disk cleanup: a stale session folder is deleted", !java.nio.file.Files.exists(stale));
+			if (root.toPath().getFileSystem().supportedFileAttributeViews().contains("posix"))
+				check("disk cleanup: folder only for its owner", java.nio.file.attribute.PosixFilePermissions.toString(
+					java.nio.file.Files.getPosixFilePermissions(root.toPath())).equals("rwx------"));
+		} finally {
+			java.nio.file.Files.deleteIfExists(link);
+			java.nio.file.Files.deleteIfExists(stale.resolve("inner-link"));
+			java.nio.file.Files.deleteIfExists(stale.resolve("s1.raw"));
+			java.nio.file.Files.deleteIfExists(stale);
+			java.nio.file.Files.deleteIfExists(keep);
+			java.nio.file.Files.deleteIfExists(victim);
+		}
 	}
 
 	/** With the disk switched off, the oldest steps are dropped as before. */

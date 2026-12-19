@@ -1485,6 +1485,7 @@ public final class MultiUndo implements CommandListener, ImageListener {
 			}
 		} catch (Exception e) {
 			error("cannot write undo data to " + DiskStore.root() + ": " + e);
+			diskGB = 0; // do not try again in this session
 		}
 	}
 

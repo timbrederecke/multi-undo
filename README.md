@@ -56,8 +56,8 @@ options and troubleshooting in detail.
 
 ## Compatibility
 
-Tested with Fiji 2.18 (ImageJ 1.54p, Java 21) on macOS. The jar is Java 8 bytecode; older ImageJ
-versions, Windows and Linux have not been tested yet.
+Tested with Fiji 2.18 (ImageJ 1.54p, Java 21) on macOS, and with Fiji on Ubuntu Linux. The jar is
+Java 8 bytecode; older ImageJ versions and Windows have not been tested yet.
 
 ## How it works
 
@@ -85,8 +85,9 @@ versions, Windows and Linux have not been tested yet.
   a 500 ms poll and become a step on the current image. Undo restores them only if nothing changed
   them since (they are global); the system Results table is refilled in place, never replaced.
 - Disk: when the memory limit is reached the oldest snapshots are written raw to
-  `java.io.tmpdir/MultiUndo/session-*` (default up to 20 GB, 2 GB disk always left free); dropped only
-  when that is full. The folder is deleted on exit; folders of crashed sessions (lock file not held)
+  `java.io.tmpdir/MultiUndo-<user>/session-*` (default up to 20 GB, 2 GB disk always left free); dropped
+  only when that is full. The folders are readable by their owner only; a folder that is a symbolic link
+  or belongs to another user is never used or deleted. The folder is deleted on exit; folders of crashed sessions (lock file not held)
   at the next start.
 - Reopen Closed Image: closing by the window button, File > Close or Close All (not from macros) keeps
   the image (its pixel arrays, no copy) with its undo history; the last 5 by default.

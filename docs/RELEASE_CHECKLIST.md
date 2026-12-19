@@ -57,5 +57,5 @@ Tick what behaved as expected; where it deviates, note the Log contents.
       Edit > Multi Undo > Reopen Closed Image: the image is back, Cmd+Z reverts the edit.
       With "Cancel" in the save dialog: the image stays open, Reopen has nothing new.
 - [ ] 22. **Disk:** Filter a large stack (~1 GB) several times, Multi Undo Status: "… on disk" > 0 MB.
-      Undo all steps with Cmd+Z. Quit Fiji: the "MultiUndo" folder in the temp folder is empty or gone
-      (Mac: Terminal `open $TMPDIR/MultiUndo`).
+      Undo all steps with Cmd+Z. Quit Fiji: the `MultiUndo-<user name>` folder in the temp folder is
+      empty (Mac: Terminal `open $TMPDIR/MultiUndo-$USER`).

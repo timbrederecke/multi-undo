@@ -11,12 +11,26 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileAttribute;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.nio.file.attribute.UserPrincipal;
+import java.util.Set;
 
 /**
  * Undo pixels moved out of memory: one raw file per stack, in a folder of this
- * Fiji session under the system's temporary folder. The folder is deleted when
- * Fiji quits; folders of sessions that crashed are deleted at the next start
- * (their lock file is no longer held).
+ * Fiji session under a per-user folder in the system's temporary folder. The folder
+ * is deleted when Fiji quits; folders of sessions that crashed are deleted at the
+ * next start (their lock file is no longer held).
+ * <p>
+ * The temporary folder may be shared by all users of the machine (/tmp on Linux):
+ * the per-user folder is created readable by its owner only, is used only if it is
+ * a real folder owned by this user, and symbolic links are never followed when
+ * cleaning up.
  */
 final class DiskStore {
 
@@ -56,7 +70,74 @@ final class DiskStore {
 	}
 
 	static File root() {
+		return new File(System.getProperty("java.io.tmpdir"), "MultiUndo-" + userName());
+	}
+
+	/** The folder name of version 1.0.0, shared by all users; only cleaned if it is this user's. */
+	private static File legacyRoot() {
 		return new File(System.getProperty("java.io.tmpdir"), "MultiUndo");
+	}
+
+	private static String userName() {
+		String u = System.getProperty("user.name", "");
+		u = u.replaceAll("[^A-Za-z0-9._-]", "_");
+		return u.isEmpty() ? "user" : u;
+	}
+
+	private static boolean posix(Path p) {
+		return p.getFileSystem().supportedFileAttributeViews().contains("posix");
+	}
+
+	private static final Set<PosixFilePermission> OWNER_ONLY = PosixFilePermissions.fromString("rwx------");
+
+	/**
+	 * Creates {@code dir} if needed (owner-only on POSIX systems) and checks that it is a real
+	 * folder (not a symbolic link) owned by this user, with no access for others.
+	 */
+	private static void ensurePrivateDir(File dir) throws IOException {
+		Path p = dir.toPath();
+		boolean posix = posix(p);
+		try {
+			if (posix) Files.createDirectory(p, PosixFilePermissions.asFileAttribute(OWNER_ONLY));
+			else Files.createDirectory(p);
+		} catch (FileAlreadyExistsException ignored) {
+			// checked below
+		}
+		checkPrivateDir(p);
+		if (posix) Files.setPosixFilePermissions(p, OWNER_ONLY);
+	}
+
+	/** Throws unless {@code p} is a real folder (not a link) that belongs to this user. */
+	private static void checkPrivateDir(Path p) throws IOException {
+		if (Files.isSymbolicLink(p) || !Files.isDirectory(p, LinkOption.NOFOLLOW_LINKS))
+			throw new IOException(p + " is not a folder");
+		if (posix(p) && !Files.getOwner(p, LinkOption.NOFOLLOW_LINKS).equals(me()))
+			throw new IOException(p + " belongs to another user");
+	}
+
+	private static UserPrincipal me;
+
+	/** The owner of files this process creates (compared as a principal, not by name). */
+	private static synchronized UserPrincipal me() throws IOException {
+		if (me == null) {
+			Path probe = Files.createTempFile("multiundo", ".own");
+			try {
+				me = Files.getOwner(probe, LinkOption.NOFOLLOW_LINKS);
+			} finally {
+				Files.deleteIfExists(probe);
+			}
+		}
+		return me;
+	}
+
+	/** True if {@code p} is a real folder (not a link) that belongs to this user. */
+	private static boolean isPrivateDir(Path p) {
+		try {
+			checkPrivateDir(p);
+			return true;
+		} catch (IOException e) {
+			return false;
+		}
 	}
 
 	/** Bytes of all files of this session. */
@@ -74,10 +155,12 @@ final class DiskStore {
 	private static synchronized File sessionDir() throws IOException {
 		if (session != null) return session;
 		File root = root();
-		if (!root.isDirectory() && !root.mkdirs()) throw new IOException("cannot create " + root);
+		ensurePrivateDir(root);
 		cleanStale(root);
-		File dir = new File(root, "session-" + Long.toHexString(System.nanoTime()));
-		if (!dir.mkdirs()) throw new IOException("cannot create " + dir);
+		Path rp = root.toPath();
+		FileAttribute<?>[] attrs = posix(rp)
+			? new FileAttribute<?>[] { PosixFilePermissions.asFileAttribute(OWNER_ONLY) } : new FileAttribute<?>[0];
+		File dir = Files.createTempDirectory(rp, "session-", attrs).toFile();
 		lockFile = new RandomAccessFile(new File(dir, ".lock"), "rw");
 		lock = lockFile.getChannel().tryLock();
 		session = dir;
@@ -107,8 +190,15 @@ final class DiskStore {
 		Thread t = new Thread(() -> {
 			try {
 				synchronized (DiskStore.class) {
-					File root = root();
-					if (root.isDirectory()) cleanStale(root);
+					for (File root : new File[] { root(), legacyRoot() }) {
+						if (!isPrivateDir(root.toPath())) continue; // missing, a link, or another user's
+						if (root.equals(legacyRoot()) && posix(root.toPath())) { // 1.0.0 folder writable by others: leave it
+							Set<PosixFilePermission> pm = Files.getPosixFilePermissions(root.toPath(), LinkOption.NOFOLLOW_LINKS);
+							if (pm.contains(PosixFilePermission.GROUP_WRITE) || pm.contains(PosixFilePermission.OTHERS_WRITE)) continue;
+						}
+						cleanStale(root);
+						if (root.equals(legacyRoot())) root.delete(); // only succeeds if empty
+					}
 				}
 			} catch (Throwable ignored) {
 				// tried again when this session first writes
@@ -118,12 +208,21 @@ final class DiskStore {
 		t.start();
 	}
 
+	/** Test hook: creates the per-user folder if needed and runs the start-up cleanup now. */
+	static synchronized File cleanStaleForTest() throws IOException {
+		File r = root();
+		ensurePrivateDir(r);
+		cleanStale(r);
+		return r;
+	}
+
 	/** Deletes the folders of sessions that ended without cleaning up (Fiji crashed or was killed). */
 	private static void cleanStale(File root) {
 		File[] dirs = root.listFiles();
 		if (dirs == null) return;
 		for (File d : dirs) {
-			if (!d.isDirectory() || !d.getName().startsWith("session-")) continue;
+			if (!d.getName().startsWith("session-") || d.equals(session)) continue;
+			if (!isPrivateDir(d.toPath())) continue; // never follow a link, never touch another user's folder
 			File l = new File(d, ".lock");
 			boolean free = false;
 			if (!l.exists()) free = System.currentTimeMillis() - d.lastModified() > 60_000; // not one that is just starting
@@ -140,9 +239,13 @@ final class DiskStore {
 		}
 	}
 
+	/** Deletes {@code f} and, if it is a real folder, its contents; symbolic links are removed, never followed. */
 	private static void deleteTree(File f) {
-		File[] c = f.listFiles();
-		if (c != null) for (File x : c) deleteTree(x);
+		Path p = f.toPath();
+		if (!Files.isSymbolicLink(p) && Files.isDirectory(p, LinkOption.NOFOLLOW_LINKS)) {
+			File[] c = f.listFiles();
+			if (c != null) for (File x : c) deleteTree(x);
+		}
 		if (!f.delete()) try {
 			f.deleteOnExit();
 		} catch (IllegalStateException e) {

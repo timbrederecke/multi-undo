@@ -1,6 +1,6 @@
 # Multi Undo for Fiji: User Guide
 
-Version 1.0.0 · tested with Fiji 2.18 (ImageJ 1.54p, Java 21) on macOS
+Version 1.0.1 · tested with Fiji 2.18 (ImageJ 1.54p, Java 21) on macOS, and with Fiji on Ubuntu Linux
 
 Out of the box, Fiji can undo only **one** step. With this plugin, **Cmd+Z** (Windows/Linux:
 Ctrl+Z) undoes any number of steps, separately for each image window.
@@ -89,7 +89,7 @@ save dialog stays open for more than 2 minutes while closing, the image is not k
   bar). Results tables above 5 million cells are not copied.
 - Memory: at most 25% of the Java memory is used for the history (adjustable). When that is full,
   the oldest steps are moved to disk (up to 20 GB, adjustable; in the system temp folder,
-  subfolder "MultiUndo", deleted when Fiji quits). Only when that is full as well do the oldest
+  subfolder `MultiUndo-<user name>`, readable only by you, deleted when Fiji quits). Only when that is full as well do the oldest
   steps disappear. Undoing a step from disk takes somewhat longer. The files there are
   unencrypted image data; after a crash they remain until Fiji is next started (then they are
   deleted). If you do not want that, set "Disk space for older steps" to 0 in

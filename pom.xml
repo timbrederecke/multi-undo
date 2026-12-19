@@ -13,7 +13,7 @@
 
 	<groupId>io.github.timbrederecke</groupId>
 	<artifactId>Multi_Undo</artifactId>
-	<version>1.0.0</version>
+	<version>1.0.1</version>
 
 	<name>Multi Undo</name>
 	<description>Multi-level, per-image undo/redo for Fiji / ImageJ 1, using only public ImageJ 1 APIs.</description>
