@@ -199,8 +199,8 @@ On Windows use `fiji.bat` from Git Bash. The line in the result file's self-test
 
 ## Releases
 
-See [RELEASING.md](RELEASING.md): set the version in `pom.xml`, add a `CHANGELOG.md` entry, push a
-tag `v<version>`; GitHub Actions builds the zip and publishes the release.
+See [RELEASING.md](RELEASING.md): set the version in `pom.xml`, add a `CHANGELOG.md` entry, merge
+through a pull request, then push a tag `v<version>`; GitHub Actions builds the zip and publishes the release.
 
 ## License
 
